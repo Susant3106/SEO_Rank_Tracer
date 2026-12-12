@@ -6,88 +6,88 @@ const bb = new Browserbase({
 });
 
 // Searching Google for a keyword and extract ranking results for a target domain
-export async function rankTracker(keyword, targetDomain){
+export async function rankTracker(keyword, targetDomain) {
     let browser;
     try {
-        //1. Initialisize  BrowerBase Session & Connect Playwright
-        const session = await bb.sessions.create({browserSettings: {blockAds: true}});
+        //1. Initialise Browserbase session & connect Playwright
+        const session = await bb.sessions.create({ browserSettings: { blockAds: true } });
         browser = await chromium.connectOverCDP(session.connectUrl);
         const page = browser.contexts()[0].pages()[0];
         page.setDefaultNavigationTimeout(45000);
 
-        //2. Initial Google Visit & Conset Handling
-        await page.goto("https://www.google.com", {waitUntil: "networkidle"});
+        //2. Initial Google visit & consent handling
+        await page.goto("https://www.google.com", { waitUntil: "domcontentloaded" });
         try {
-            const btn = await page.$('button[id="L2AGLb"],form[action*="consent"]button')
-            if(btn){
+            const btn = await page.$('button[id="L2AGLb"],form[action*="consent"]button');
+            if (btn) {
                 await btn.click();
                 await page.waitForTimeout(1500);
             }
         } catch {}
         let found = null,
-        allResults=[];
+            allResults = [];
 
-        const cleanTarget = targetDomain.replace("www.","").toLowerCase();
+        const cleanTarget = targetDomain.replace("www.", "").toLowerCase();
 
-        //3. Search Loop: Itrate through up to 5 pages of google results
-        for(let gPage=0; gPage<5;gPage++){
-            await page.goto(`https://www.google.com/search?q=${encodeURIComponent(keyword)}&start=${gPage * 10}&num=10&hl=en&gl=us`, { waitUntil: "networkidle" });
+        //3. Search loop: iterate through up to 5 pages of Google results
+        for (let gPage = 0; gPage < 5; gPage++) {
+            await page.goto(`https://www.google.com/search?q=${encodeURIComponent(keyword)}&start=${gPage * 10}&num=10&hl=en&gl=us`, { waitUntil: "domcontentloaded" });
 
-            //4. Page Extraction : retry up to 3 times if results are missing
-            let pageResults =[];
-            for(let retry=0; retry <3;retry++){
-                try{
-                    await page.waitForSelector('h3',{timeout: 8000});
-                    await page.waitForTimeout(1500)
-                    pageResults = await page.evaluate(()=> Array.from(document.querySelectorAll("h3")).map((h3)=>{
-                        let a =h3.closest('a');
-                        if(!a){
+            //4. Page extraction: retry up to 3 times if results are missing
+            let pageResults = [];
+            for (let retry = 0; retry < 3; retry++) {
+                try {
+                    await page.waitForSelector('h3', { timeout: 8000 });
+                    await page.waitForTimeout(1500);
+                    pageResults = await page.evaluate(() => Array.from(document.querySelectorAll("h3")).map((h3) => {
+                        let a = h3.closest('a');
+                        if (!a) {
                             let p = h3.parentElement;
-                            for(let j=0;j<5 && p ;j++, p= p.parentElement){
-                                if(p.tagName === "A"){
-                                    a=p;
+                            for (let j = 0; j < 5 && p; j++, p = p.parentElement) {
+                                if (p.tagName === "A") {
+                                    a = p;
                                     break;
                                 }
                                 const sub = p.querySelector("a[href]");
-                                if(sub && sub.contains(h3)){
-                                    a=sub;
+                                if (sub && sub.contains(h3)) {
+                                    a = sub;
                                     break;
                                 }
                             }
                         }
-                        if(!a || !a.href.startsWith("http")|| a.href.includes('google.')) return null;
-                        let s="",
-                        c=a.parentElement;
-                        for (let j = 0; j < 6 && c; j++, c = c.parentElement){
+                        if (!a || !a.href.startsWith("http") || a.href.includes('google.')) return null;
+                        let s = "",
+                            c = a.parentElement;
+                        for (let j = 0; j < 6 && c; j++, c = c.parentElement) {
                             const txt = c.innerText || "";
-                            if(txt.length> h3.innerText.length + 50){
-                               s = (txt.split("\n").find((l)=>l.length> 30 && !l.includes(h3.innerText.substring(0,20))) || "").substring(0,300);
-                                if(s)break;
+                            if (txt.length > h3.innerText.length + 50) {
+                                s = (txt.split("\n").find((l) => l.length > 30 && !l.includes(h3.innerText.substring(0, 20))) || "").substring(0, 300);
+                                if (s) break;
                             }
                         }
-                        return{url: a.href, domain: new URL(a.href).hostname.replace("www.",""),title: h3.innerText.trim(), snippet: s}
+                        return { url: a.href, domain: new URL(a.href).hostname.replace("www.", ""), title: h3.innerText.trim(), snippet: s };
                     }).filter(Boolean)
-                );
-                if(pageResults.length > 0)break;
-                await page.reload({waitUntil: "networkidle"});
-                }catch (err){
-                     if(retry ===2) break;
-                     await page.reload({waitUntil: "networkidle"})
+                    );
+                    if (pageResults.length > 0) break;
+                    await page.reload({ waitUntil: "domcontentloaded" });
+                } catch (err) {
+                    if (retry === 2) break;
+                    await page.reload({ waitUntil: "domcontentloaded" });
                 }
             }
-            if(!pageResults.length) break;
-            // 5. Result Synthes: Update global result and check for target match 
-            for(const r of pageResults){
+            if (!pageResults.length) break;
+            // 5. Result synthesis: update global results and check for target match
+            for (const r of pageResults) {
                 r.position = allResults.length + 1;
-                allResults.push(r)
-                if(!found && (r.domain.toLowerCase().includes(cleanTarget) || cleanTarget.includes(r.domain.toLowerCase()))){
-                    found ={...r, page: gPage +1}
+                allResults.push(r);
+                if (!found && (r.domain.toLowerCase().includes(cleanTarget) || cleanTarget.includes(r.domain.toLowerCase()))) {
+                    found = { ...r, page: gPage + 1 };
                 }
             }
-            if(found)break;
+            if (found) break;
             await page.waitForTimeout(200 + Math.random() * 2000);
         }
-        // 6. Finalization : close browser and extract competitors
+        // 6. Finalization: extract competitors
         const competitors = allResults
             .filter(
                 (r) =>
@@ -98,30 +98,25 @@ export async function rankTracker(keyword, targetDomain){
 
         return {
             success: true,
-            data : {
+            data: {
                 keyword,
                 targetDomain,
                 position: found?.position || null,
                 page: found?.page || null,
                 title: found?.title || "",
                 competitors,
-                totalResultsScanned : allResults.length
+                totalResultsScanned: allResults.length
             }
-        }
+        };
 
     } catch (error) {
-
         console.error("Rank check error:", error.message);
-    
-        if (browser) {
-            try {
-                await browser.close();
-            } catch {}
-        }
-    
         return {
             success: false,
             error: error.message,
         };
+    } finally {
+        // always close the browser (success or failure) so Browserbase sessions don't leak
+        await browser?.close().catch(() => {});
     }
 }
