@@ -1,43 +1,19 @@
 import KeywordTracking from "../models/keywordTracking.js";
 import { keywordTracking } from "../services/keywordTrackingService.js";
 
-// Add a keyword to track
+// Add a keyword to track (keyword and url are already validated by zod)
 export const addKeyword = async (req, res) => {
     try {
-        console.log("Request Body:", req.body);
-        console.log("User ID:", req.userId);
-        
         const { keyword, url } = req.body;
 
-        if (!keyword || !url) {
-            return res.status(400).json({
-                success: false,
-                message: "Keyword and URL are required",
-            });
-        }
+        // url is already a full, valid http(s) address
+        const domain = new URL(url).hostname.replace("www.", "");
+        const cleanKeyword = keyword.toLowerCase().trim();
 
-        // Extract domain from URL
-        let domain;
-        let formattedUrl;
-
-        try {
-            formattedUrl = url.startsWith("http")
-                ? url
-                : `https://${url}`;
-
-            const urlObj = new URL(formattedUrl);
-            domain = urlObj.hostname.replace("www.", "");
-        } catch {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid URL format",
-            });
-        }
-
-        // Check if already tracking
+        // check if already tracking
         const existing = await KeywordTracking.findOne({
             userId: req.userId,
-            keyword: keyword.toLowerCase().trim(),
+            keyword: cleanKeyword,
             domain,
         });
 
@@ -48,34 +24,33 @@ export const addKeyword = async (req, res) => {
             });
         }
 
-        // Create tracking entry
+        // create tracking entry
         const tracking = await KeywordTracking.create({
             userId: req.userId,
-            keyword: keyword.toLowerCase().trim(),
-            url: formattedUrl,
+            keyword: cleanKeyword,
+            url,
             domain,
             status: "checking",
         });
 
-        // Respond immediately
+        // respond immediately
         res.status(201).json({
             success: true,
             message: "Keyword tracking started",
             tracking,
         });
 
-        // Run ranking in background
+        // run ranking in background
         keywordTracking(tracking).catch((err) => {
-            console.error("Background keyword tracking error:", err);
+            console.error("Background keyword tracking error:", err.message);
         });
-
     } catch (error) {
-        console.error("Add keyword error:", error);
+        console.error("Add keyword error:", error.message);
 
         if (error.code === 11000) {
             return res.status(400).json({
                 success: false,
-                message: "Already tracking this keyword",
+                message: "Already tracking this keyword for this domain",
             });
         }
 
@@ -89,26 +64,20 @@ export const addKeyword = async (req, res) => {
 // Get all tracked keywords
 export const getKeywords = async (req, res) => {
     try {
-        console.log("===== GET KEYWORDS =====");
-        console.log("User ID:", req.userId);
-
         const keywords = await KeywordTracking.find({
             userId: req.userId,
         });
-
-        console.log("Keywords Found:", keywords.length);
 
         res.json({
             success: true,
             keywords,
         });
-
     } catch (error) {
-        console.error("Get keywords error:", error);
+        console.error("Get keywords error:", error.message);
 
         res.status(500).json({
             success: false,
-            message: error.message,
+            message: "Server error",
         });
     }
 };
@@ -133,7 +102,7 @@ export const getKeyword = async (req, res) => {
             tracking,
         });
     } catch (error) {
-        console.error("Get keyword error:", error);
+        console.error("Get keyword error:", error.message);
 
         res.status(500).json({
             success: false,
@@ -166,11 +135,10 @@ export const refreshKeyword = async (req, res) => {
         });
 
         keywordTracking(tracking).catch((err) => {
-            console.error("Background refresh error:", err);
+            console.error("Background refresh error:", err.message);
         });
-
     } catch (error) {
-        console.error("Refresh keyword error:", error);
+        console.error("Refresh keyword error:", error.message);
 
         res.status(500).json({
             success: false,
@@ -198,9 +166,8 @@ export const deleteKeyword = async (req, res) => {
             success: true,
             message: "Keyword tracking deleted successfully",
         });
-
     } catch (error) {
-        console.error("Delete keyword error:", error);
+        console.error("Delete keyword error:", error.message);
 
         res.status(500).json({
             success: false,
@@ -209,7 +176,7 @@ export const deleteKeyword = async (req, res) => {
     }
 };
 
-// Toggle tracking
+// Toggle tracking on/off
 export const toggleTracking = async (req, res) => {
     try {
         const tracking = await KeywordTracking.findOne({
@@ -231,9 +198,8 @@ export const toggleTracking = async (req, res) => {
             success: true,
             tracking,
         });
-
     } catch (error) {
-        console.error("Toggle tracking error:", error);
+        console.error("Toggle tracking error:", error.message);
 
         res.status(500).json({
             success: false,
