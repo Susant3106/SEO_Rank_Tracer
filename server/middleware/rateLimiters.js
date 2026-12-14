@@ -1,4 +1,4 @@
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 
 // Limits each logged-in user (not each IP). Must be used AFTER the auth middleware.
 export const userRateLimiter = rateLimit({
