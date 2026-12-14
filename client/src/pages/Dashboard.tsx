@@ -108,8 +108,8 @@ export default function Dashboard() {
                             <BarChart3Icon size={22} />
                         </div>
                         <div>
-                            <p className="text-2xl font-bold text-foreground">{user?.plan === "free" ? `${5 - (user?.analysisCount || 0)}` : "∞"}</p>
-                            <p className="text-xs text-muted-foreground">Scans Left Today</p>
+                            <p className="text-2xl font-bold text-foreground">{completedAnalyses.length}</p>
+                            <p className="text-xs text-muted-foreground">Completed Scans</p>
                         </div>
                     </div>
                 </div>
