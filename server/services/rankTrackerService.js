@@ -29,6 +29,12 @@ export async function rankTracker(keyword, targetDomain) {
 
         const cleanTarget = targetDomain.replace("www.", "").toLowerCase();
 
+        // exact domain or a subdomain of it, so "x.com" does not match "fox.com"
+        const matchesTarget = (d) => {
+            const host = d.toLowerCase();
+            return host === cleanTarget || host.endsWith("." + cleanTarget);
+        };
+
         //3. Search loop: iterate through up to 5 pages of Google results
         for (let gPage = 0; gPage < 5; gPage++) {
             await page.goto(`https://www.google.com/search?q=${encodeURIComponent(keyword)}&start=${gPage * 10}&num=10&hl=en&gl=us`, { waitUntil: "domcontentloaded" });
@@ -80,7 +86,7 @@ export async function rankTracker(keyword, targetDomain) {
             for (const r of pageResults) {
                 r.position = allResults.length + 1;
                 allResults.push(r);
-                if (!found && (r.domain.toLowerCase().includes(cleanTarget) || cleanTarget.includes(r.domain.toLowerCase()))) {
+                if (!found && matchesTarget(r.domain)) {
                     found = { ...r, page: gPage + 1 };
                 }
             }
@@ -89,11 +95,7 @@ export async function rankTracker(keyword, targetDomain) {
         }
         // 6. Finalization: extract competitors
         const competitors = allResults
-            .filter(
-                (r) =>
-                    !r.domain.toLowerCase().includes(cleanTarget) &&
-                    !cleanTarget.includes(r.domain.toLowerCase())
-            )
+            .filter((r) => !matchesTarget(r.domain))
             .slice(0, 10);
 
         return {
