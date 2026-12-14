@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Target, Plus, RefreshCw, Trash2, TrendingUp, TrendingDown, Minus, ExternalLink, Clock, Loader2, X, Search, Globe, AlertCircle, Eye, EyeOff, Filter, ArrowUpDown } from "lucide-react";
 import { useApp } from "../context/AppContext";
+import toast from "react-hot-toast";
 
 interface KeywordItem {
     _id: string;
@@ -129,6 +130,7 @@ export default function RankTracker() {
            }
         catch (err) {
             console.error("Refresh failed:", err);
+            toast.error((err as any).response?.data?.message || "Refresh failed");
             setRefreshing(null)
         }
     };
