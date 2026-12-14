@@ -8,7 +8,7 @@ const issueSchema = new mongoose.Schema({
 },{_id: false})
 
 const analysisSchema = new mongoose.Schema({
-    userId: {type: mongoose.Schema.ObjectId, ref: "User",max: 100, default:0},
+    userId:{type: mongoose.Schema.Types.ObjectId, ref: "User", required: true},
     url: {type: String, required: true},
     overallScore: {type: Number, min :0, max: 100, default: 0},
     categories:{
